@@ -37,10 +37,14 @@ public class OidcClients {
    * ambient token extractors
    */
   public static OidcClients from(Service oidcService) {
+    return from(oidcService, true);
+  }
+
+  public static OidcClients from(Service oidcService, boolean verifyToken) {
     return of(
         TokenStringOidcClient.from(EnvTokenProvider.of()),
         GithubActionsOidcClient.builder().build(),
-        WebOidcClient.builder().setIssuer(oidcService).build());
+        WebOidcClient.builder().setIssuer(oidcService).setVerifyToken(verifyToken).build());
   }
 
   private OidcClients(ImmutableList<OidcClient> clients, Map<String, String> env) {
