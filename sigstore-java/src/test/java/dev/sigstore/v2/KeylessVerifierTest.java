@@ -25,6 +25,7 @@ import dev.sigstore.testkit.annotations.DisabledIfSkipStaging;
 import dev.sigstore.v2.bundle.Bundle;
 import dev.sigstore.v2.bundle.ImmutableBundle;
 import dev.sigstore.v2.bundle.ImmutablePayload;
+import dev.sigstore.v2.rekor.client.WitnessPolicy;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -67,7 +68,11 @@ public class KeylessVerifierTest {
 
   @Test
   public void verify_withDigest() throws Exception {
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
 
@@ -76,7 +81,11 @@ public class KeylessVerifierTest {
 
   @Test
   public void verify_withArtifactPath() throws Exception {
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
 
@@ -85,7 +94,11 @@ public class KeylessVerifierTest {
 
   @Test
   public void verify_mismatchedArtifactThrows() throws Exception {
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
     var otherDigest =
@@ -108,7 +121,11 @@ public class KeylessVerifierTest {
                 Resources.getResource(
                         "dev/sigstore/v2/samples/bundles/bundle-with-bad-checkpoint-signature.v2.sigstore.json")
                     .toURI()));
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
 
@@ -123,7 +140,11 @@ public class KeylessVerifierTest {
 
   @Test
   public void verify_invalidIdentityThrows() throws Exception {
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var wrongPolicy = IdentityPolicy.builder().issuer(ISSUER).identity("wrong@bar.com").build();
     var wrongOptions = VerificationOptions.builder().identityPolicy(wrongPolicy).build();
 
@@ -136,7 +157,11 @@ public class KeylessVerifierTest {
 
   @Test
   public void verify_additionalClaimMatches() throws Exception {
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy =
         IdentityPolicy.builder()
             .issuer(ISSUER)
@@ -150,7 +175,11 @@ public class KeylessVerifierTest {
 
   @Test
   public void verify_additionalClaimMismatchThrows() throws Exception {
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy =
         IdentityPolicy.builder()
             .issuer(ISSUER)
@@ -167,7 +196,11 @@ public class KeylessVerifierTest {
 
   @Test
   public void verifyDsse_withDigest() throws Exception {
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
 
@@ -176,7 +209,11 @@ public class KeylessVerifierTest {
 
   @Test
   public void verifyDsse_artifactNotInSubjectsThrows() throws Exception {
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
     var otherDigest =
@@ -202,7 +239,11 @@ public class KeylessVerifierTest {
                 dsseBundleJson.replace(
                     "\"payloadType\": \"application/vnd.in-toto+json\"",
                     "\"payloadType\": \"application/json\"")));
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
 
@@ -227,7 +268,11 @@ public class KeylessVerifierTest {
             .withPayload(
                 ImmutablePayload.copyOf(payload)
                     .withPayload(changedStatement.getBytes(StandardCharsets.UTF_8)));
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(WitnessPolicy.quorumNone())
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
 

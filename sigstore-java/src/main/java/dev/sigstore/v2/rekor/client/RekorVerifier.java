@@ -32,22 +32,28 @@ import java.nio.charset.StandardCharsets;
 import java.security.PublicKey;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Verifier for Rekor V2 PQC entries based on the c2sp.org/tlog-proof@v1 format. */
 public class RekorVerifier {
 
   private final List<VerifierKey> logKeys;
+  private final WitnessPolicy witnessPolicy;
 
-  public static RekorVerifier newRekorVerifier(List<VerifierKey> logKeys) {
-    return new RekorVerifier(logKeys);
+  public static RekorVerifier newRekorVerifier(
+      List<VerifierKey> logKeys, WitnessPolicy witnessPolicy) {
+    return new RekorVerifier(logKeys, witnessPolicy);
   }
 
-  private RekorVerifier(List<VerifierKey> logKeys) {
+  private RekorVerifier(List<VerifierKey> logKeys, WitnessPolicy witnessPolicy) {
     Preconditions.checkArgument(!logKeys.isEmpty(), "logKeys must not be empty");
     this.logKeys = List.copyOf(logKeys);
+    this.witnessPolicy = Preconditions.checkNotNull(witnessPolicy, "witnessPolicy must be set");
   }
 
   /**
@@ -103,6 +109,7 @@ public class RekorVerifier {
     }
 
     boolean logSigVerified = false;
+    Set<String> verifiedWitnesses = new HashSet<>();
 
     for (CheckpointSignature checkpointSignature : checkpoint.getSignatures()) {
       Optional<VerifierKey> logKey =
@@ -110,12 +117,25 @@ public class RekorVerifier {
       if (logKey.isPresent()) {
         verifySignature(logKey.get().getPublicKey(), checkpointSignature, checkpoint);
         logSigVerified = true;
+        continue;
+      }
+      for (Map.Entry<String, VerifierKey> witness :
+          witnessPolicy.getWitnessVerifierKeys().entrySet()) {
+        if (matches(witness.getValue(), checkpointSignature)) {
+          verifySignature(witness.getValue().getPublicKey(), checkpointSignature, checkpoint);
+          verifiedWitnesses.add(witness.getKey());
+        }
       }
     }
 
     if (!logSigVerified) {
       throw new RekorVerificationException(
           "Checkpoint is missing valid signature from log: " + origin);
+    }
+
+    if (!witnessPolicy.isSatisfied(verifiedWitnesses)) {
+      throw new RekorVerificationException(
+          "Witness policy not satisfied. Verified witnesses: " + verifiedWitnesses);
     }
   }
 
