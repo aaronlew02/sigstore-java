@@ -1,6 +1,6 @@
 plugins {
     id("build-logic.java-published-library")
-    id("build-logic.test-junit5")
+    id("build-logic.test-junit")
     id("build-logic.depends-on-local-sigstore-java-repo")
     id("build-logic.depends-on-local-sigstore-maven-plugin-repo")
     id("org.gradlex.maven-plugin-development") version "1.0.3"
@@ -16,8 +16,8 @@ val mavenDistribution =
     }
 
 dependencies {
-    compileOnly("org.apache.maven:maven-plugin-api:3.10.0")
-    compileOnly("org.apache.maven:maven-core:3.10.0")
+    compileOnly("org.apache.maven:maven-plugin-api:3.10.2")
+    compileOnly("org.apache.maven:maven-core:3.10.2")
     compileOnly("org.apache.maven.plugin-tools:maven-plugin-annotations:3.16.0")
 
     implementation(project(":sigstore-java"))
@@ -28,7 +28,7 @@ dependencies {
 
     testImplementation(project(":sigstore-testkit"))
 
-    mavenDistribution("org.apache.maven:apache-maven:3.10.0:bin@zip")
+    mavenDistribution("org.apache.maven:apache-maven:3.10.2:bin@zip")
 
     sigstoreJavaRuntime(project(":sigstore-common"))
     sigstoreJavaRuntime(project(":sigstore-http"))
