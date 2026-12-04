@@ -19,6 +19,7 @@ import com.google.common.hash.Hashing;
 import dev.sigstore.testing.matchers.ByteArrayListMatcher;
 import dev.sigstore.testkit.annotations.DisabledIfSkipStaging;
 import dev.sigstore.v2.bundle.Bundle;
+import dev.sigstore.v2.rekor.client.WitnessPolicy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,7 +68,12 @@ public class KeylessSignerTest {
     // make sure our mock signing results are not equal
     Assertions.assertNotEquals(signingResults.get(0), signingResults.get(1));
 
-    signer = Mockito.spy(KeylessSigner.builder().sigstoreStagingDefaults().build());
+    signer =
+        Mockito.spy(
+            KeylessSigner.builder()
+                .sigstoreStagingDefaults()
+                .witnessPolicy(WitnessPolicy.quorumNone())
+                .build());
     Mockito.doReturn(signingResults.subList(0, 1))
         .when(signer)
         .sign(Mockito.argThat(new ByteArrayListMatcher(artifactHashes.subList(0, 1))));

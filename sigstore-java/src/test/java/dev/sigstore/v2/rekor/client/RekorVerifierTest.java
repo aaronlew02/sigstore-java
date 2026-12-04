@@ -38,8 +38,10 @@ public class RekorVerifierTest {
       Hex.decodeStrict("8be1ee6c45bf20e3980f42d332ded574d3d1c91288b506e1309fd351fe74e064");
   private static final String ISSUER = "https://accounts.google.com";
   private static final String LOG_NAME = "pqc27-a1.us-east4.rekor.sigstage.dev";
+  private static final String WITNESS_NAME = "staging.witness.transparency.goog/ring-any-bells";
 
   private static String proofText;
+  private static WitnessPolicy witnessPolicy;
   private static List<VerifierKey> logKeys;
 
   @BeforeAll
@@ -48,6 +50,11 @@ public class RekorVerifierTest {
         Resources.toString(
             Resources.getResource("dev/sigstore/v2/samples/rekor-response/valid/tlog-proof.txt"),
             StandardCharsets.UTF_8);
+    witnessPolicy =
+        WitnessPolicy.from(
+            Resources.toString(
+                Resources.getResource("dev/sigstore/v2/trustroot/staging_witness_policy.txt"),
+                StandardCharsets.UTF_8));
     try (var is =
         Resources.getResource("dev/sigstore/v2/trustroot/staging_trusted_root.json").openStream()) {
       logKeys = VerifierKey.fromTrustedRoot(SigstoreTrustedRoot.from(is));
@@ -57,14 +64,14 @@ public class RekorVerifierTest {
   @Test
   public void verifyProof() throws Exception {
     var proof = parse(proofText);
-    var verifier = RekorVerifier.newRekorVerifier(logKeys);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, WitnessPolicy.quorumNone());
     verifier.verifyProof(proof, leafHash(proof, DIGEST));
   }
 
   @Test
   public void verifyProof_wrongLeafHash() throws Exception {
     var proof = parse(proofText);
-    var verifier = RekorVerifier.newRekorVerifier(logKeys);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, new byte[32]);
     var ex =
         Assertions.assertThrows(
@@ -75,7 +82,7 @@ public class RekorVerifierTest {
   @Test
   public void verifyProof_invalidLogSignature() throws Exception {
     var proof = parse(withChangedSignature(proofText, LOG_NAME));
-    var verifier = RekorVerifier.newRekorVerifier(logKeys);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, DIGEST);
     var ex =
         Assertions.assertThrows(
@@ -87,7 +94,7 @@ public class RekorVerifierTest {
   @Test
   public void verifyProof_missingLogSignature() throws Exception {
     var proof = parse(withoutSignature(proofText, LOG_NAME));
-    var verifier = RekorVerifier.newRekorVerifier(logKeys);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, DIGEST);
     var ex =
         Assertions.assertThrows(
@@ -102,7 +109,7 @@ public class RekorVerifierTest {
     var otherLogKeys =
         List.<VerifierKey>of(
             ImmutableVerifierKey.builder().from(logKeys.get(0)).name("other.example.com").build());
-    var verifier = RekorVerifier.newRekorVerifier(otherLogKeys);
+    var verifier = RekorVerifier.newRekorVerifier(otherLogKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, DIGEST);
     var ex =
         Assertions.assertThrows(
@@ -118,7 +125,7 @@ public class RekorVerifierTest {
     var mldsa65LogKeys =
         List.<VerifierKey>of(
             ImmutableVerifierKey.builder().from(logKeys.get(0)).publicKey(mldsa65Key).build());
-    var verifier = RekorVerifier.newRekorVerifier(mldsa65LogKeys);
+    var verifier = RekorVerifier.newRekorVerifier(mldsa65LogKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, DIGEST);
     var ex =
         Assertions.assertThrows(
@@ -131,7 +138,7 @@ public class RekorVerifierTest {
   @Test
   public void verifyProof_noSignatures() throws Exception {
     var proof = parse(proofText.replaceAll("(?m)^\u2014 .+\n", ""));
-    var verifier = RekorVerifier.newRekorVerifier(logKeys);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, DIGEST);
     var ex =
         Assertions.assertThrows(
@@ -152,7 +159,7 @@ public class RekorVerifierTest {
       excessiveProofText.append(matcher.group()).append("\n");
     }
     var proof = parse(excessiveProofText.toString());
-    var verifier = RekorVerifier.newRekorVerifier(logKeys);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, DIGEST);
     var ex =
         Assertions.assertThrows(
@@ -173,7 +180,7 @@ public class RekorVerifierTest {
             proofText.substring(0, matcher.start(1))
                 + Base64.getEncoder().encodeToString(Arrays.copyOf(signature, 11))
                 + proofText.substring(matcher.end(1)));
-    var verifier = RekorVerifier.newRekorVerifier(logKeys);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, DIGEST);
     var ex =
         Assertions.assertThrows(
@@ -194,13 +201,45 @@ public class RekorVerifierTest {
             proofText.substring(0, matcher.start(1))
                 + Base64.getEncoder().encodeToString(signature)
                 + proofText.substring(matcher.end(1)));
-    var verifier = RekorVerifier.newRekorVerifier(logKeys);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, WitnessPolicy.quorumNone());
     var leafHash = leafHash(proof, DIGEST);
     var ex =
         Assertions.assertThrows(
             RekorVerificationException.class, () -> verifier.verifyProof(proof, leafHash));
     Assertions.assertEquals(
         "Checkpoint signature has an invalid ML-DSA timestamp: " + LOG_NAME, ex.getMessage());
+  }
+
+  @Test
+  public void verifyProof_witnessPolicySatisfied() throws Exception {
+    var proof = parse(proofText);
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, witnessPolicy);
+    verifier.verifyProof(proof, leafHash(proof, DIGEST));
+  }
+
+  @Test
+  public void verifyProof_witnessPolicyNotSatisfied() throws Exception {
+    var proof = parse(withoutSignature(proofText, WITNESS_NAME));
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, witnessPolicy);
+    var leafHash = leafHash(proof, DIGEST);
+    var ex =
+        Assertions.assertThrows(
+            RekorVerificationException.class, () -> verifier.verifyProof(proof, leafHash));
+    Assertions.assertTrue(
+        ex.getMessage().startsWith("Witness policy not satisfied. Verified witnesses: "),
+        ex.getMessage());
+  }
+
+  @Test
+  public void verifyProof_invalidWitnessCosignature() throws Exception {
+    var proof = parse(withChangedSignature(proofText, WITNESS_NAME));
+    var verifier = RekorVerifier.newRekorVerifier(logKeys, witnessPolicy);
+    var leafHash = leafHash(proof, DIGEST);
+    var ex =
+        Assertions.assertThrows(
+            RekorVerificationException.class, () -> verifier.verifyProof(proof, leafHash));
+    Assertions.assertEquals(
+        "Could not verify checkpoint signature for identity: " + WITNESS_NAME, ex.getMessage());
   }
 
   private static TransparencyLogProof parse(String text) {

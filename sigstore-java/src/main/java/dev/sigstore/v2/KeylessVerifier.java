@@ -31,6 +31,7 @@ import dev.sigstore.trustroot.SigstoreConfigurationException;
 import dev.sigstore.v2.bundle.Bundle;
 import dev.sigstore.v2.rekor.client.RekorVerifier;
 import dev.sigstore.v2.rekor.client.VerifierKey;
+import dev.sigstore.v2.rekor.client.WitnessPolicy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -57,6 +58,7 @@ public class KeylessVerifier {
   public static class Builder {
 
     private TrustedRootProvider trustedRootProvider;
+    private WitnessPolicy witnessPolicy;
 
     @CanIgnoreReturnValue
     public Builder trustedRootProvider(TrustedRootProvider trustedRootProvider) {
@@ -64,11 +66,19 @@ public class KeylessVerifier {
       return this;
     }
 
+    @CanIgnoreReturnValue
+    public Builder witnessPolicy(WitnessPolicy witnessPolicy) {
+      this.witnessPolicy = witnessPolicy;
+      return this;
+    }
+
     @CheckReturnValue
     public KeylessVerifier build() throws SigstoreConfigurationException {
       Preconditions.checkNotNull(trustedRootProvider, "trustedRootProvider must be set");
+      Preconditions.checkNotNull(witnessPolicy, "witnessPolicy must be set");
       var rekorVerifier =
-          RekorVerifier.newRekorVerifier(VerifierKey.fromTrustedRoot(trustedRootProvider.get()));
+          RekorVerifier.newRekorVerifier(
+              VerifierKey.fromTrustedRoot(trustedRootProvider.get()), witnessPolicy);
       return new KeylessVerifier(rekorVerifier);
     }
 

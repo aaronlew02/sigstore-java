@@ -16,13 +16,16 @@
 package dev.sigstore.v2;
 
 import com.google.common.hash.Hashing;
+import com.google.common.io.Resources;
 import dev.sigstore.oidc.client.OidcClients;
 import dev.sigstore.oidc.client.TokenStringOidcClient;
+import dev.sigstore.rekor.client.RekorParseException;
 import dev.sigstore.testkit.annotations.DisabledIfSkipStaging;
 import dev.sigstore.testkit.annotations.EnabledIfOidcExists;
 import dev.sigstore.testkit.annotations.OidcProviderType;
 import dev.sigstore.testkit.oidc.ConformanceTestingToken;
 import dev.sigstore.v2.bundle.Bundle;
+import dev.sigstore.v2.rekor.client.WitnessPolicy;
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
@@ -43,6 +46,9 @@ public class KeylessTest {
 
   public static List<byte[]> artifactDigests;
 
+  // TODO: use the distributed staging witness policy when one exists
+  private static WitnessPolicy stagingWitnessPolicy;
+
   private static final OidcClients CONFORMANCE_TOKEN_CLIENT =
       OidcClients.of(TokenStringOidcClient.from(ConformanceTestingToken.newProvider()));
   private static final String ISSUER = "https://accounts.google.com";
@@ -50,7 +56,12 @@ public class KeylessTest {
       "untrusted-sa@sigstore-conformance.iam.gserviceaccount.com";
 
   @BeforeAll
-  public static void setupArtifact() throws IOException {
+  public static void setupArtifact() throws IOException, RekorParseException {
+    stagingWitnessPolicy =
+        WitnessPolicy.from(
+            Resources.toString(
+                Resources.getResource("dev/sigstore/v2/trustroot/staging_witness_policy.txt"),
+                StandardCharsets.UTF_8));
     artifactDigests = new ArrayList<>();
 
     for (int i = 0; i < 2; i++) {
@@ -70,7 +81,11 @@ public class KeylessTest {
   @DisabledIfSkipStaging
   @EnabledIfOidcExists(provider = OidcProviderType.ANY)
   public void sign_staging_and_test_oidc() throws Exception {
-    var signer = KeylessSigner.builder().sigstoreStagingDefaults().build();
+    var signer =
+        KeylessSigner.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(stagingWitnessPolicy)
+            .build();
     var results = signer.sign(artifactDigests);
     verifySigningResult(results);
     for (var result : results) {
@@ -84,12 +99,17 @@ public class KeylessTest {
     var signer =
         KeylessSigner.builder()
             .sigstoreStagingDefaults()
+            .witnessPolicy(stagingWitnessPolicy)
             .forceCredentialProviders(CONFORMANCE_TOKEN_CLIENT)
             .build();
     var results = signer.sign(artifactDigests);
     verifySigningResult(results);
 
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(stagingWitnessPolicy)
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
     for (int i = 0; i < results.size(); i++) {
@@ -104,6 +124,7 @@ public class KeylessTest {
     var signer =
         KeylessSigner.builder()
             .sigstoreStagingDefaults()
+            .witnessPolicy(stagingWitnessPolicy)
             .forceCredentialProviders(CONFORMANCE_TOKEN_CLIENT)
             .build();
     var artifactDigest = artifactDigests.get(0);
@@ -120,7 +141,11 @@ public class KeylessTest {
         payload,
         new String(result.getPayload().orElseThrow().getPayload(), StandardCharsets.UTF_8));
 
-    var verifier = KeylessVerifier.builder().sigstoreStagingDefaults().build();
+    var verifier =
+        KeylessVerifier.builder()
+            .sigstoreStagingDefaults()
+            .witnessPolicy(stagingWitnessPolicy)
+            .build();
     var policy = IdentityPolicy.builder().issuer(ISSUER).identity(IDENTITY).build();
     var options = VerificationOptions.builder().identityPolicy(policy).build();
     verifier.verify(artifactDigest, result, options);

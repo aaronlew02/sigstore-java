@@ -46,6 +46,7 @@ import dev.sigstore.v2.rekor.client.RekorClientHttp;
 import dev.sigstore.v2.rekor.client.RekorVerifier;
 import dev.sigstore.v2.rekor.client.TransparencyLogProof;
 import dev.sigstore.v2.rekor.client.VerifierKey;
+import dev.sigstore.v2.rekor.client.WitnessPolicy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -81,6 +82,7 @@ public class KeylessSigner {
   public static class Builder {
     private TrustedRootProvider trustedRootProvider;
     private SigningConfigProvider signingConfigProvider;
+    private WitnessPolicy witnessPolicy;
     private OidcClients oidcClients;
 
     @CanIgnoreReturnValue
@@ -92,6 +94,12 @@ public class KeylessSigner {
     @CanIgnoreReturnValue
     public Builder signingConfigProvider(SigningConfigProvider signingConfigProvider) {
       this.signingConfigProvider = signingConfigProvider;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder witnessPolicy(WitnessPolicy witnessPolicy) {
+      this.witnessPolicy = witnessPolicy;
       return this;
     }
 
@@ -109,6 +117,7 @@ public class KeylessSigner {
     public KeylessSigner build() throws SigstoreConfigurationException {
       Preconditions.checkNotNull(trustedRootProvider, "trustedRootProvider must be set");
       Preconditions.checkNotNull(signingConfigProvider, "signingConfigProvider must be set");
+      Preconditions.checkNotNull(witnessPolicy, "witnessPolicy must be set");
       var trustedRoot = trustedRootProvider.get();
       var signingConfig = signingConfigProvider.get();
 
@@ -129,7 +138,8 @@ public class KeylessSigner {
       }
 
       var rekorClient = RekorClientHttp.builder().setService(rekorService.get()).build();
-      var rekorVerifier = RekorVerifier.newRekorVerifier(VerifierKey.fromTrustedRoot(trustedRoot));
+      var rekorVerifier =
+          RekorVerifier.newRekorVerifier(VerifierKey.fromTrustedRoot(trustedRoot), witnessPolicy);
       return new KeylessSigner(rekorClient, rekorVerifier, oidcClients);
     }
 
